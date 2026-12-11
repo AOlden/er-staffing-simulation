@@ -1,5 +1,76 @@
 [project]
 name = "er-staffing-simulation"
 version = "0.1.0"
+description = "Discrete-event simulation of ER staffing with simulation-based calibration and policy optimization under parameter uncertainty."
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "numpy>=2.5.5",
+    "optuna>=5.1.0",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "sbi>=0.28.0",
+    "scikit-learn>=1.10.0",
+    "scipy>=1.18.1",
+    "simpy>=4.1.2",
+    "streamlit>=1.68.0",
+    "typer>=0.29.3",
+]
+
+[project.optional-dependencies]
+xgboost = [
+    "xgboost",
+]
+
+[project.scripts]
+er-sim = "er_sim.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/er_sim"]
+
+[tool.uv]
+# CPU-only torch wheels keep CI/dev installs small; sbi pulls in torch transitively.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.14"
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["simpy.*", "sbi.*", "optuna.*", "torch.*", "sklearn.*", "xgboost.*", "streamlit.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: slow integration tests (full sbi/SBC runs); excluded by default, run nightly",
+]
+addopts = "-ra -q --strict-markers"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "types-pyyaml>=6.0.12.20261206",
+]

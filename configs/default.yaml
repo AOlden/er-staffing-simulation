@@ -1,0 +1,30 @@
+# Default pipeline configuration, loaded by every `er-sim` subcommand unless
+# overridden with --config. Mirrors the defaults in src/er_sim/config.py explicitly
+# (rather than relying on pydantic defaults alone) so the values a run actually used
+# are visible here, in one file, without having to open the code.
+seed: 42
+
+sim:
+  horizon_hours: 24.0
+  num_bays: 10
+  num_staff: 8
+
+data:
+  nhamcs_year: 2022
+  raw_dir: data/raw
+
+forecast:
+  use_xgboost: false
+
+inference:
+  num_simulations: 1000
+
+optimize:
+  n_trials: 50
+  storage_url: null
+
+validation:
+  holdout_months: 2
+
+dashboard:
+  port: 8501
