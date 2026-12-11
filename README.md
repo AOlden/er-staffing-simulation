@@ -1,14 +1,14 @@
 # er-staffing-simulation
 
 ## Abstract
-Every emergency department runs on a queue, and small changes in staffing can make waits much longer or shorter. Yet 
-staffing decisions are often made from single averages that hide how uncertain those waits really are. This talk shows 
-how to build a discrete-event simulation of an emergency department in Python with SimPy, calibrate it with 
-simulation-based inference, and compare staffing schedules across the full range of plausible outcomes.
+Every emergency room runs on a queue, and small changes in staffing can make waits much longer or shorter. A baseline 
+metric for staffing decisions would be expected demand, or the historical median/average number of patients at a given 
+time. How can departments improve those forecasts? One good option is statistical simulations. 
 
-The example is a demonstration of method, not a clinical tool. It draws on public national survey data and synthetic 
+This project illustrates the development of a discrete-event simulation of an ER in Python with SimPy. It includes 
+calibration with simulation-based inference and comparison of staffing schedules across the full range of plausible 
+outcomes.
+
+This example is a demonstration of method, not a clinical tool. It draws on public national survey data and synthetic 
 patient records, so no real hospital's data is involved. The techniques apply to any system that can be simulated, from 
-logistics to manufacturing to infrastructure.
-
-The best schedule on average isn't always the best once we consider uncertainty. This repo's workflow shows how to test
-a simulator well enough to trust it. 
+logistics to manufacturing to infrastructure. 
