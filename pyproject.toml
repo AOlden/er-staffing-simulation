@@ -55,7 +55,16 @@ disallow_untyped_defs = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["simpy.*", "sbi.*", "optuna.*", "torch.*", "sklearn.*", "xgboost.*", "streamlit.*"]
+module = [
+    "simpy.*",
+    "sbi.*",
+    "optuna.*",
+    "torch.*",
+    "sklearn.*",
+    "scipy.*",
+    "xgboost.*",
+    "streamlit.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

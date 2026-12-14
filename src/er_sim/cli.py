@@ -14,6 +14,10 @@ from pathlib import Path
 import typer
 
 from er_sim.config import AppConfig, load_config
+from er_sim.inference.calibrate import calibrate as calibrate_posterior_against
+from er_sim.inference.posterior_io import sample_posterior
+from er_sim.inference.priors import CALIBRATED_ESI_LEVELS
+from er_sim.inference.simulator_adapter import summary_stats_to_tensor
 from er_sim.logging_config import configure_logging
 from er_sim.sim.runner import run_simulation
 
@@ -59,9 +63,19 @@ def forecast(config: Path = ConfigOption, seed: int | None = SeedOption) -> None
 
 @app.command("calibrate")
 def calibrate(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Infer service-time posteriors with sbi. Implemented in Phase 2a."""
-    _load(config, seed)
-    raise NotImplementedError("calibrate is implemented in Phase 2a (src/er_sim/inference/).")
+    """Calibrate service-time posteriors with sbi against synthetic ground truth.
+
+    Real observed wait-time data lands in Phase 3; until then, `x_obs` comes
+    from running the simulator once at `config`'s own nominal parameters, so
+    this command demonstrates the full calibrate loop end-to-end.
+    """
+    cfg = _load(config, seed)
+    x_obs = summary_stats_to_tensor(run_simulation(cfg))
+    posterior = calibrate_posterior_against(cfg, x_obs, seed=cfg.seed)
+    samples = sample_posterior(posterior, n=1000)
+    typer.echo("Posterior mean service-time mu by ESI level (log-hours):")
+    for esi, mean_mu in zip(CALIBRATED_ESI_LEVELS, samples.mean(dim=0).tolist(), strict=True):
+        typer.echo(f"  ESI {esi}: {mean_mu:.3f}")
 
 
 @app.command("optimize")
