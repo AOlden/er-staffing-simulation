@@ -15,6 +15,7 @@ import typer
 
 from er_sim.config import AppConfig, load_config
 from er_sim.logging_config import configure_logging
+from er_sim.sim.runner import run_simulation
 
 app = typer.Typer(help="er-sim: ER staffing discrete-event simulation pipeline.")
 
@@ -42,9 +43,11 @@ def fetch_data(config: Path = ConfigOption, seed: int | None = SeedOption) -> No
 
 @app.command("run-sim")
 def run_sim(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Run the discrete-event ER simulator. Implemented in Phase 1."""
-    _load(config, seed)
-    raise NotImplementedError("run-sim is implemented in Phase 1 (src/er_sim/sim/).")
+    """Run the discrete-event ER simulator and print its summary stats."""
+    cfg = _load(config, seed)
+    result = run_simulation(cfg)
+    for key, value in result.summary_stats().items():
+        typer.echo(f"{key}: {value:.3f}")
 
 
 @app.command("forecast")

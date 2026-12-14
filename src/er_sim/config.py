@@ -18,15 +18,105 @@ exist.
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class SimConfig(BaseModel):
-    """Parameters for the core discrete-event simulator (src/er_sim/sim/)."""
+    """Parameters for the core discrete-event simulator (src/er_sim/sim/).
+
+    Kept as plain, sim-domain-agnostic fields (tuples/dicts of floats) rather
+    than importing dataclasses from `sim/` -- `sim/runner.py` is the one place
+    that translates these into the domain objects (`RateProfile`,
+    `StaffSchedule`, `ServiceTimeParams`) the simulator actually uses.
+    """
 
     horizon_hours: float = 24.0
+    drain_hours: float = 24.0
     num_bays: int = 10
     num_staff: int = 8
+
+    base_arrival_rate_per_hour: float = 5.0
+    hourly_arrival_multipliers: tuple[float, ...] = (
+        0.4,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.4,
+        0.5,
+        0.7,
+        0.9,
+        1.1,
+        1.2,
+        1.3,
+        1.3,
+        1.3,
+        1.3,
+        1.3,
+        1.2,
+        1.2,
+        1.1,
+        1.0,
+        0.9,
+        0.7,
+        0.6,
+        0.5,
+    )
+    weekday_arrival_multipliers: tuple[float, float, float, float, float, float, float] = (
+        1.1,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.05,
+        1.1,
+    )
+
+    esi_probabilities: tuple[float, float, float, float, float] = (0.02, 0.18, 0.45, 0.25, 0.10)
+
+    # None = constant staffing; otherwise 24 hour-of-day multipliers on num_staff.
+    staff_schedule_multipliers: tuple[float, ...] | None = None
+
+    # ESI level -> (mu, sigma) of a lognormal service time in log-hours.
+    service_time_by_acuity: dict[int, tuple[float, float]] = {
+        1: (0.916, 0.4),
+        2: (0.693, 0.4),
+        3: (0.262, 0.35),
+        4: (-0.223, 0.3),
+        5: (-0.693, 0.3),
+    }
+
+    @field_validator("hourly_arrival_multipliers")
+    @classmethod
+    def _check_hourly_length(cls, v: tuple[float, ...]) -> tuple[float, ...]:
+        if len(v) != 24:
+            raise ValueError("hourly_arrival_multipliers must have exactly 24 entries")
+        return v
+
+    @field_validator("staff_schedule_multipliers")
+    @classmethod
+    def _check_staff_schedule_length(cls, v: tuple[float, ...] | None) -> tuple[float, ...] | None:
+        if v is not None and len(v) != 24:
+            raise ValueError("staff_schedule_multipliers must have exactly 24 entries")
+        return v
+
+    @field_validator("esi_probabilities")
+    @classmethod
+    def _check_esi_probabilities(
+        cls, v: tuple[float, float, float, float, float]
+    ) -> tuple[float, float, float, float, float]:
+        if abs(sum(v) - 1.0) > 1e-6:
+            raise ValueError(f"esi_probabilities must sum to 1.0, got {sum(v)}")
+        return v
+
+    @field_validator("service_time_by_acuity")
+    @classmethod
+    def _check_service_time_acuities(
+        cls, v: dict[int, tuple[float, float]]
+    ) -> dict[int, tuple[float, float]]:
+        if set(v.keys()) != {1, 2, 3, 4, 5}:
+            raise ValueError("service_time_by_acuity must have exactly keys 1-5 (ESI levels)")
+        return v
 
 
 class DataConfig(BaseModel):

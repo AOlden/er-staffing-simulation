@@ -6,8 +6,24 @@ seed: 42
 
 sim:
   horizon_hours: 24.0
+  drain_hours: 24.0
   num_bays: 10
   num_staff: 8
+  base_arrival_rate_per_hour: 5.0
+  hourly_arrival_multipliers:
+    [0.4, 0.3, 0.3, 0.3, 0.3, 0.4,
+     0.5, 0.7, 0.9, 1.1, 1.2, 1.3,
+     1.3, 1.3, 1.3, 1.3, 1.2, 1.2,
+     1.1, 1.0, 0.9, 0.7, 0.6, 0.5]
+  weekday_arrival_multipliers: [1.1, 1.0, 1.0, 1.0, 1.0, 1.05, 1.1]
+  esi_probabilities: [0.02, 0.18, 0.45, 0.25, 0.10]
+  staff_schedule_multipliers: null
+  service_time_by_acuity:
+    1: [0.916, 0.4]
+    2: [0.693, 0.4]
+    3: [0.262, 0.35]
+    4: [-0.223, 0.3]
+    5: [-0.693, 0.3]
 
 data:
   nhamcs_year: 2022
