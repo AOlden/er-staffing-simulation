@@ -14,7 +14,8 @@ dist/
 coverage.xml
 
 # Downloaded/raw data artifacts (code that loads them lives in src/er_sim/data/)
-data/raw/
+data/raw/*
+!data/raw/.gitkeep
 
 # Local secrets
 .env
@@ -22,5 +23,11 @@ data/raw/
 # Optuna study databases (results artifacts, not source)
 optimize/studies/*.db
 
-# Documents folder
+# sbi's own TensorBoard training logs, written on every calibrate()/SBC run
+sbi-logs/
+
+# Documents folder: only the committed implementation/research docs are
+# source of truth; anything else dropped here (drafts, scratch notes) stays
+# untracked by default.
 docs/*
+!docs/nhamcs_notes.md

@@ -2,11 +2,10 @@
 
 This is the single place a user (or CI, or a notebook via subprocess) drives the
 pipeline from. Each subcommand below corresponds to one phase in docs/plan.md and is
-meant to stay a thin wrapper around that phase's module — e.g. `run-sim` will end up
-calling `er_sim.sim.runner.run_simulation(...)` and nothing else. Subcommands for
-phases that don't exist yet raise a clear NotImplementedError rather than silently
-doing nothing, so running `er-sim forecast` before Phase 2b lands fails loudly instead
-of looking like it succeeded.
+meant to stay a thin wrapper around that phase's module — e.g. `run-sim` calls
+`er_sim.sim.runner.run_simulation(...)` and nothing else. Subcommands for phases
+that don't exist yet raise a clear NotImplementedError rather than silently doing
+nothing, so running them early fails loudly instead of looking like it succeeded.
 """
 
 from pathlib import Path
@@ -14,6 +13,9 @@ from pathlib import Path
 import typer
 
 from er_sim.config import AppConfig, load_config
+from er_sim.data.derive import derive_esi_probabilities, derive_rate_profile, derive_wait_time_stats
+from er_sim.data.nhamcs import load as load_nhamcs
+from er_sim.forecast.train import train_forecaster
 from er_sim.inference.calibrate import calibrate as calibrate_posterior_against
 from er_sim.inference.posterior_io import sample_posterior
 from er_sim.inference.priors import CALIBRATED_ESI_LEVELS
@@ -40,9 +42,34 @@ SeedOption = typer.Option(None, "--seed", help="Override the config's seed.")
 
 @app.command("fetch-data")
 def fetch_data(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Download/prepare NHAMCS (and optionally Synthea) data. Implemented in Phase 3."""
-    _load(config, seed)
-    raise NotImplementedError("fetch-data is implemented in Phase 3 (src/er_sim/data/).")
+    """Download NHAMCS and print the real arrival-rate shape and wait-time stats it derives.
+
+    NHAMCS has no date-level granularity (see docs/nhamcs_notes.md), so the
+    derived rate profile only overrides the *shape* of config.sim's
+    hourly/weekday multipliers -- base_arrival_rate_per_hour stays config's
+    own value, since NHAMCS's weights are a national total, not this one
+    simulated ED's volume.
+    """
+    cfg = _load(config, seed)
+    visits = load_nhamcs(cfg.data.raw_dir)
+
+    rate_profile = derive_rate_profile(
+        visits, base_rate_per_hour=cfg.sim.base_arrival_rate_per_hour
+    )
+    typer.echo("Derived hourly_multipliers:")
+    for hour, multiplier in enumerate(rate_profile.hourly_multipliers):
+        typer.echo(f"  {hour:02d}:00  {multiplier:.3f}")
+    typer.echo("Derived weekday_multipliers (0=Mon):")
+    for day, multiplier in enumerate(rate_profile.weekday_multipliers):
+        typer.echo(f"  {day}: {multiplier:.3f}")
+
+    typer.echo("Derived esi_probabilities:")
+    for esi, probability in enumerate(derive_esi_probabilities(visits), start=1):
+        typer.echo(f"  ESI {esi}: {probability:.3f}")
+
+    typer.echo("Derived wait-time stats (minutes):")
+    for key, value in derive_wait_time_stats(visits).items():
+        typer.echo(f"  {key}: {value:.3f}")
 
 
 @app.command("run-sim")
@@ -56,18 +83,34 @@ def run_sim(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
 
 @app.command("forecast")
 def forecast(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Train/apply the arrival-rate forecaster. Implemented in Phase 2b."""
-    _load(config, seed)
-    raise NotImplementedError("forecast is implemented in Phase 2b (src/er_sim/forecast/).")
+    """Train the arrival-rate forecaster on synthetic data and print its rate profile.
+
+    Training data comes from `data.synthetic`, shaped by `config.sim`'s own
+    rate profile -- NHAMCS (`fetch-data`) has no date-level granularity to
+    train a timestamped forecaster on (see docs/nhamcs_notes.md), so real
+    data plugs in as a direct `RateProfile` shape override via
+    `data.derive.derive_rate_profile` instead, not as training rows here.
+    """
+    cfg = _load(config, seed)
+    forecaster = train_forecaster(cfg, seed=cfg.seed)
+    rate_profile = forecaster.to_rate_profile()
+    typer.echo(f"base_rate_per_hour: {rate_profile.base_rate_per_hour:.3f}")
+    typer.echo("hourly_multipliers:")
+    for hour, multiplier in enumerate(rate_profile.hourly_multipliers):
+        typer.echo(f"  {hour:02d}:00  {multiplier:.3f}")
+    typer.echo("weekday_multipliers (0=Mon):")
+    for day, multiplier in enumerate(rate_profile.weekday_multipliers):
+        typer.echo(f"  {day}: {multiplier:.3f}")
 
 
 @app.command("calibrate")
 def calibrate(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
     """Calibrate service-time posteriors with sbi against synthetic ground truth.
 
-    Real observed wait-time data lands in Phase 3; until then, `x_obs` comes
-    from running the simulator once at `config`'s own nominal parameters, so
-    this command demonstrates the full calibrate loop end-to-end.
+    `x_obs` comes from running the simulator once at `config`'s own nominal
+    parameters; swap in `data.derive.derive_wait_time_stats`' real NHAMCS
+    output (see `fetch-data`) to calibrate against observed wait times
+    instead.
     """
     cfg = _load(config, seed)
     x_obs = summary_stats_to_tensor(run_simulation(cfg))

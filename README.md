@@ -12,8 +12,6 @@ This example is a demonstration of method, not a clinical tool. It draws on publ
 patient records, so no real hospital's data is involved. The techniques apply to any system that can be simulated, from 
 logistics to manufacturing to infrastructure. 
 
-See `docs/project_plan.md` for the research design and `docs/plan.md` for the engineering implementation plan.
-
 ## Development setup
 
 Dependencies and the virtual environment are managed with [uv](https://docs.astral.sh/uv/).
