@@ -144,6 +144,21 @@ class OptimizeConfig(BaseModel):
     n_trials: int = 50
     storage_url: str | None = None
 
+    # Staffing-policy search space: Optuna samples within these bounds.
+    num_bays_range: tuple[int, int] = (4, 20)
+    staff_per_shift_range: tuple[int, int] = (2, 20)
+
+    # How many posterior service-time samples each trial averages its
+    # objective over -- a fixed Monte Carlo batch shared by every trial in
+    # the study, so trials are only comparable because of their staffing
+    # policy, not because of which draws they happened to get.
+    num_posterior_samples: int = 20
+
+    # Linear staffing-cost weights, in the same units as mean wait time
+    # (minutes) so they trade off directly against it in the objective.
+    cost_per_bay: float = 10.0
+    cost_per_staff_shift: float = 5.0
+
 
 class ValidationConfig(BaseModel):
     """Parameters for backtesting, SBC, and sensitivity analysis (src/er_sim/validation/)."""

@@ -38,6 +38,11 @@ inference:
 optimize:
   n_trials: 50
   storage_url: null
+  num_bays_range: [4, 20]
+  staff_per_shift_range: [2, 20]
+  num_posterior_samples: 20
+  cost_per_bay: 10.0
+  cost_per_staff_shift: 5.0
 
 validation:
   holdout_months: 2

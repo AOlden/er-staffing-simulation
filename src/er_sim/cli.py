@@ -21,6 +21,8 @@ from er_sim.inference.posterior_io import sample_posterior
 from er_sim.inference.priors import CALIBRATED_ESI_LEVELS
 from er_sim.inference.simulator_adapter import summary_stats_to_tensor
 from er_sim.logging_config import configure_logging
+from er_sim.optimize.report import best_policy_summary
+from er_sim.optimize.search import run_optimization
 from er_sim.sim.runner import run_simulation
 
 app = typer.Typer(help="er-sim: ER staffing discrete-event simulation pipeline.")
@@ -123,9 +125,21 @@ def calibrate(config: Path = ConfigOption, seed: int | None = SeedOption) -> Non
 
 @app.command("optimize")
 def optimize(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Search staffing policies with Optuna. Implemented in Phase 4."""
-    _load(config, seed)
-    raise NotImplementedError("optimize is implemented in Phase 4 (src/er_sim/optimize/).")
+    """Search staffing policies with Optuna, robust to service-time uncertainty.
+
+    `x_obs`/the posterior come from the same synthetic calibrate loop
+    `calibrate` demonstrates; swap in real NHAMCS wait-time stats (see
+    `fetch-data`) to calibrate against observed data instead.
+    """
+    cfg = _load(config, seed)
+    x_obs = summary_stats_to_tensor(run_simulation(cfg))
+    posterior = calibrate_posterior_against(cfg, x_obs, seed=cfg.seed)
+    posterior_samples = sample_posterior(posterior, n=cfg.optimize.num_posterior_samples)
+
+    study = run_optimization(cfg, posterior_samples, seed=cfg.seed)
+    typer.echo("Best staffing policy found:")
+    for key, value in best_policy_summary(study).items():
+        typer.echo(f"  {key}: {value:.3f}")
 
 
 @app.command("validate")
