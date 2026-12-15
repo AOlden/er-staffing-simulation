@@ -7,10 +7,15 @@ simulation-based-calibration tests (Phase 2a) depend on seeding being consistent
 
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 import pytest
 
 from er_sim.config import AppConfig
+
+# Headless backend for validation/plots.py's figures -- must be set before any
+# `import matplotlib.pyplot`, so it lives here rather than in test_plots.py.
+matplotlib.use("Agg")
 
 
 @pytest.fixture

@@ -10,6 +10,7 @@ nothing, so running them early fails loudly instead of looking like it succeeded
 
 from pathlib import Path
 
+import torch
 import typer
 
 from er_sim.config import AppConfig, load_config
@@ -24,6 +25,12 @@ from er_sim.logging_config import configure_logging
 from er_sim.optimize.report import best_policy_summary
 from er_sim.optimize.search import run_optimization
 from er_sim.sim.runner import run_simulation
+from er_sim.validation.backtest import backtest, split_by_month
+from er_sim.validation.sensitivity import (
+    mean_wait_objective,
+    run_oat_sensitivity,
+    service_time_mu_names,
+)
 
 app = typer.Typer(help="er-sim: ER staffing discrete-event simulation pipeline.")
 
@@ -144,9 +151,36 @@ def optimize(config: Path = ConfigOption, seed: int | None = SeedOption) -> None
 
 @app.command("validate")
 def validate(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Run backtest/SBC/sensitivity validation. Implemented in Phases 2a and 5."""
-    _load(config, seed)
-    raise NotImplementedError("validate is implemented in Phases 2a/5 (src/er_sim/validation/).")
+    """Run OAT sensitivity analysis and a real-data backtest.
+
+    SBC (Phase 2a) is exercised by the test suite, not this command --
+    checking the posterior's own calibration against simulated ground
+    truths isn't something a production run needs to redo. Sensitivity
+    runs against `config.sim`'s own baseline parameters; the backtest
+    downloads NHAMCS (if not already cached -- see `fetch-data`) and holds
+    out `config.validation.holdout_months`.
+    """
+    cfg = _load(config, seed)
+
+    baseline = torch.tensor(
+        [cfg.sim.service_time_by_acuity[esi][0] for esi in CALIBRATED_ESI_LEVELS]
+    )
+    sensitivity = run_oat_sensitivity(
+        mean_wait_objective(cfg, seed=cfg.seed), baseline, parameter_names=service_time_mu_names()
+    )
+    typer.echo("Sensitivity (mean-wait output range per parameter, most to least sensitive):")
+    for name, value in sensitivity.ranked():
+        typer.echo(f"  {name}: {value:.3f}")
+
+    visits = load_nhamcs(cfg.data.raw_dir)
+    train_visits, holdout_visits = split_by_month(visits, cfg.validation.holdout_months)
+    result = backtest(train_visits, holdout_visits, cfg, seed=cfg.seed)
+    typer.echo("Backtest (predicted vs. actual, held-out months):")
+    for key in result.actual:
+        typer.echo(
+            f"  {key}: predicted={result.predicted_mean[key]:.3f} actual={result.actual[key]:.3f} "
+            f"mae={result.mae[key]:.3f} covered={result.covered[key]}"
+        )
 
 
 @app.command("dashboard")

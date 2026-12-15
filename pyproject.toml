@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Discrete-event simulation of ER staffing with simulation-based calibration and policy optimization under parameter uncertainty."
 requires-python = ">=3.14"
 dependencies = [
+    "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "optuna>=5.1.0",
     "pandas>=3.1.2",
