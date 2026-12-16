@@ -155,7 +155,8 @@ class OptimizeConfig(BaseModel):
     num_posterior_samples: int = 20
 
     # Linear staffing-cost weights, in the same units as mean wait time
-    # (minutes) so they trade off directly against it in the objective.
+    # (hours -- sim/'s own native unit) so they trade off directly against
+    # it in the objective.
     cost_per_bay: float = 10.0
     cost_per_staff_shift: float = 5.0
 

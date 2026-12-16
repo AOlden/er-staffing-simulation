@@ -50,17 +50,31 @@ def derive_esi_probabilities(visits: pd.DataFrame) -> tuple[float, float, float,
     return probabilities[0], probabilities[1], probabilities[2], probabilities[3], probabilities[4]
 
 
+_WAITTIME_MINUTES_TO_HOURS = 1.0 / 60.0
+
+
 def derive_wait_time_stats(visits: pd.DataFrame) -> dict[str, float]:
     """Weighted mean `WAITTIME` overall and by ESI level, in `SUMMARY_STAT_KEYS` order.
 
     This is the real counterpart of `inference.simulator_adapter.summary_stats_to_tensor`'s
     `x` -- selecting through `SUMMARY_STAT_KEYS` (rather than building the dict
-    directly in that order) guarantees the two stay shape-compatible.
+    directly in that order) guarantees the two stay shape-compatible. NHAMCS's
+    `WAITTIME` is in minutes, but `sim/`'s wait times are in hours (`service.py`'s
+    service-time distributions are parameterized in log-hours, and `horizon_hours`
+    is the simulation clock's own unit) -- converting here, at this one real-data
+    ingestion boundary, is what keeps `x_obs` comparable to the simulator's `x`
+    everywhere downstream (`inference.calibrate`, `validation.backtest`) without
+    every one of those call sites needing its own unit-aware conversion.
     """
-    stats = {"mean_wait_time": _weighted_mean(visits["WAITTIME"], visits["PATWT"])}
+    stats = {
+        "mean_wait_time": _weighted_mean(visits["WAITTIME"], visits["PATWT"])
+        * _WAITTIME_MINUTES_TO_HOURS
+    }
     for esi in range(1, 6):
         subset = visits[visits["IMMEDR"] == esi]
-        stats[f"mean_wait_esi_{esi}"] = _weighted_mean(subset["WAITTIME"], subset["PATWT"])
+        stats[f"mean_wait_esi_{esi}"] = (
+            _weighted_mean(subset["WAITTIME"], subset["PATWT"]) * _WAITTIME_MINUTES_TO_HOURS
+        )
     return {key: stats[key] for key in SUMMARY_STAT_KEYS}
 
 

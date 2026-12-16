@@ -53,14 +53,20 @@ def test_derive_esi_probabilities_are_patwt_weighted_and_sum_to_one(visits: pd.D
     assert probabilities == pytest.approx((50 / 600, 100 / 600, 300 / 600, 0.0, 150 / 600))
 
 
-def test_derive_wait_time_stats_are_patwt_weighted_by_esi(visits: pd.DataFrame) -> None:
+def test_derive_wait_time_stats_are_patwt_weighted_by_esi_and_converted_to_hours(
+    visits: pd.DataFrame,
+) -> None:
     stats = derive_wait_time_stats(visits)
 
     assert set(stats) == set(SUMMARY_STAT_KEYS)
-    expected_mean_wait = (30 * 100 + 50 * 300 + 10 * 50 + 200 * 150) / 600
+    # NHAMCS's WAITTIME is in minutes; sim/'s own wait times are in hours
+    # (service.py's service-time distributions are parameterized in log-hours), so
+    # derive_wait_time_stats converts -- every expected value here is /60 of the
+    # raw WAITTIME fixture values.
+    expected_mean_wait = (30 * 100 + 50 * 300 + 10 * 50 + 200 * 150) / 600 / 60
     assert stats["mean_wait_time"] == pytest.approx(expected_mean_wait)
-    assert stats["mean_wait_esi_1"] == pytest.approx(10.0)
-    assert stats["mean_wait_esi_2"] == pytest.approx(30.0)
-    assert stats["mean_wait_esi_3"] == pytest.approx(50.0)
+    assert stats["mean_wait_esi_1"] == pytest.approx(10.0 / 60)
+    assert stats["mean_wait_esi_2"] == pytest.approx(30.0 / 60)
+    assert stats["mean_wait_esi_3"] == pytest.approx(50.0 / 60)
     assert stats["mean_wait_esi_4"] == pytest.approx(0.0)  # no ESI-4 visits in the fixture
-    assert stats["mean_wait_esi_5"] == pytest.approx(200.0)
+    assert stats["mean_wait_esi_5"] == pytest.approx(200.0 / 60)

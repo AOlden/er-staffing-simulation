@@ -84,7 +84,7 @@ def fetch_data(config: Path = ConfigOption, seed: int | None = SeedOption) -> No
     for esi, probability in enumerate(derive_esi_probabilities(visits), start=1):
         typer.echo(f"  ESI {esi}: {probability:.3f}")
 
-    typer.echo("Derived wait-time stats (minutes):")
+    typer.echo("Derived wait-time stats (hours -- sim/'s own native unit):")
     for key, value in derive_wait_time_stats(visits).items():
         typer.echo(f"  {key}: {value:.3f}")
 

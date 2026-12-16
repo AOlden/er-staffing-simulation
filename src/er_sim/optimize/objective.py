@@ -26,9 +26,9 @@ from er_sim.sim.runner import run_simulation
 def staffing_cost(policy: StaffingPolicy, optimize_config: OptimizeConfig) -> float:
     """Linear cost proxy: a fixed charge per bay plus per on-duty staff-shift.
 
-    In the same units (minutes) as mean wait time, via `cost_per_bay`/
-    `cost_per_staff_shift`, so the two terms trade off directly in
-    `make_objective`'s sum.
+    In the same units (hours -- sim/'s own native unit) as mean wait time,
+    via `cost_per_bay`/`cost_per_staff_shift`, so the two terms trade off
+    directly in `make_objective`'s sum.
     """
     bay_cost = optimize_config.cost_per_bay * policy.num_bays
     staff_cost = optimize_config.cost_per_staff_shift * sum(policy.staff_by_shift.values())

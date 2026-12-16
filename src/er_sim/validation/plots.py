@@ -43,7 +43,7 @@ def plot_backtest_comparison(predicted: dict[str, float], actual: dict[str, floa
     ax.bar(x + width / 2, [actual[k] for k in keys], width, label="actual")
     ax.set_xticks(x)
     ax.set_xticklabels(keys, rotation=45, ha="right")
-    ax.set_ylabel("minutes")
+    ax.set_ylabel("hours")
     ax.legend()
     fig.tight_layout()
     return fig
@@ -57,6 +57,6 @@ def plot_sensitivity_tornado(result: SensitivityResult) -> Figure:
 
     fig, ax = plt.subplots(figsize=(6, max(2, 0.5 * len(names))))
     ax.barh(names[::-1], values[::-1])
-    ax.set_xlabel("output range (mean wait, minutes)")
+    ax.set_xlabel("output range (mean wait, hours)")
     fig.tight_layout()
     return fig

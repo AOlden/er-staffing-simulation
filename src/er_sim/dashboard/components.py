@@ -94,12 +94,12 @@ def render_wait_time_distribution(mean_waits: np.ndarray) -> None:
     st.subheader("Simulated mean wait time under posterior uncertainty")
     fig, ax = plt.subplots()
     ax.hist(mean_waits, bins=20)
-    ax.set_xlabel("mean wait time (minutes)")
+    ax.set_xlabel("mean wait time (hours)")
     ax.set_ylabel("posterior samples")
     st.pyplot(fig)
 
     low, high = np.quantile(mean_waits, [0.05, 0.95])
-    st.caption(f"mean: {mean_waits.mean():.1f} min · 90% interval: [{low:.1f}, {high:.1f}] min")
+    st.caption(f"mean: {mean_waits.mean():.2f} hr · 90% interval: [{low:.2f}, {high:.2f}] hr")
 
 
 def render_forecast_rate_profile(rate_profile: RateProfile) -> None:
