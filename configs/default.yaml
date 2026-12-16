@@ -49,3 +49,11 @@ validation:
 
 dashboard:
   port: 8501
+
+artifacts:
+  posterior_path: artifacts/posterior.pkl
+  forecaster_path: artifacts/forecaster.joblib
+  optimize_trials_path: artifacts/optimize_trials.csv
+  best_policy_path: artifacts/best_policy.json
+  sensitivity_path: artifacts/sensitivity.json
+  backtest_path: artifacts/backtest.json

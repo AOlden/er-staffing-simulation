@@ -172,6 +172,23 @@ class DashboardConfig(BaseModel):
     port: int = 8501
 
 
+class ArtifactsConfig(BaseModel):
+    """Paths where `calibrate`/`forecast`/`optimize`/`validate` cache their results.
+
+    `dashboard/` reads from these paths rather than recomputing anything
+    itself -- calibrating a posterior, training the forecaster, and running
+    an Optuna study are all expensive, so the dashboard's job is to display
+    whatever a prior pipeline run already produced, not to reproduce it.
+    """
+
+    posterior_path: Path = Path("artifacts/posterior.pkl")
+    forecaster_path: Path = Path("artifacts/forecaster.joblib")
+    optimize_trials_path: Path = Path("artifacts/optimize_trials.csv")
+    best_policy_path: Path = Path("artifacts/best_policy.json")
+    sensitivity_path: Path = Path("artifacts/sensitivity.json")
+    backtest_path: Path = Path("artifacts/backtest.json")
+
+
 class AppConfig(BaseModel):
     """Root configuration object: one `seed` shared by every stage, plus one sub-config per stage.
 
@@ -188,6 +205,7 @@ class AppConfig(BaseModel):
     optimize: OptimizeConfig = OptimizeConfig()
     validation: ValidationConfig = ValidationConfig()
     dashboard: DashboardConfig = DashboardConfig()
+    artifacts: ArtifactsConfig = ArtifactsConfig()
 
 
 def load_config(path: Path) -> AppConfig:

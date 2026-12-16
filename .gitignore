@@ -23,6 +23,9 @@ data/raw/*
 # Optuna study databases (results artifacts, not source)
 optimize/studies/*.db
 
+# Cached pipeline outputs dashboard/ reads (produced by calibrate/forecast/optimize/validate)
+artifacts/
+
 # sbi's own TensorBoard training logs, written on every calibrate()/SBC run
 sbi-logs/
 

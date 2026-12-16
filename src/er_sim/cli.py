@@ -8,6 +8,11 @@ that don't exist yet raise a clear NotImplementedError rather than silently doin
 nothing, so running them early fails loudly instead of looking like it succeeded.
 """
 
+import dataclasses
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import torch
@@ -16,13 +21,14 @@ import typer
 from er_sim.config import AppConfig, load_config
 from er_sim.data.derive import derive_esi_probabilities, derive_rate_profile, derive_wait_time_stats
 from er_sim.data.nhamcs import load as load_nhamcs
+from er_sim.forecast.model import save_forecaster
 from er_sim.forecast.train import train_forecaster
 from er_sim.inference.calibrate import calibrate as calibrate_posterior_against
-from er_sim.inference.posterior_io import sample_posterior
+from er_sim.inference.posterior_io import sample_posterior, save_posterior
 from er_sim.inference.priors import CALIBRATED_ESI_LEVELS
 from er_sim.inference.simulator_adapter import summary_stats_to_tensor
 from er_sim.logging_config import configure_logging
-from er_sim.optimize.report import best_policy_summary
+from er_sim.optimize.report import best_policy_summary, study_to_dataframe
 from er_sim.optimize.search import run_optimization
 from er_sim.sim.runner import run_simulation
 from er_sim.validation.backtest import backtest, split_by_month
@@ -33,6 +39,8 @@ from er_sim.validation.sensitivity import (
 )
 
 app = typer.Typer(help="er-sim: ER staffing discrete-event simulation pipeline.")
+
+_DASHBOARD_APP_PATH = Path(__file__).resolve().parent / "dashboard" / "app.py"
 
 
 def _load(config: Path, seed: int | None) -> AppConfig:
@@ -111,6 +119,8 @@ def forecast(config: Path = ConfigOption, seed: int | None = SeedOption) -> None
     for day, multiplier in enumerate(rate_profile.weekday_multipliers):
         typer.echo(f"  {day}: {multiplier:.3f}")
 
+    save_forecaster(forecaster, cfg.artifacts.forecaster_path)
+
 
 @app.command("calibrate")
 def calibrate(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
@@ -129,6 +139,9 @@ def calibrate(config: Path = ConfigOption, seed: int | None = SeedOption) -> Non
     for esi, mean_mu in zip(CALIBRATED_ESI_LEVELS, samples.mean(dim=0).tolist(), strict=True):
         typer.echo(f"  ESI {esi}: {mean_mu:.3f}")
 
+    cfg.artifacts.posterior_path.parent.mkdir(parents=True, exist_ok=True)
+    save_posterior(posterior, cfg.artifacts.posterior_path)
+
 
 @app.command("optimize")
 def optimize(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
@@ -144,9 +157,15 @@ def optimize(config: Path = ConfigOption, seed: int | None = SeedOption) -> None
     posterior_samples = sample_posterior(posterior, n=cfg.optimize.num_posterior_samples)
 
     study = run_optimization(cfg, posterior_samples, seed=cfg.seed)
+    best_policy = best_policy_summary(study)
     typer.echo("Best staffing policy found:")
-    for key, value in best_policy_summary(study).items():
+    for key, value in best_policy.items():
         typer.echo(f"  {key}: {value:.3f}")
+
+    cfg.artifacts.optimize_trials_path.parent.mkdir(parents=True, exist_ok=True)
+    study_to_dataframe(study).to_csv(cfg.artifacts.optimize_trials_path, index=False)
+    cfg.artifacts.best_policy_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg.artifacts.best_policy_path.write_text(json.dumps(best_policy))
 
 
 @app.command("validate")
@@ -182,12 +201,37 @@ def validate(config: Path = ConfigOption, seed: int | None = SeedOption) -> None
             f"mae={result.mae[key]:.3f} covered={result.covered[key]}"
         )
 
+    cfg.artifacts.sensitivity_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg.artifacts.sensitivity_path.write_text(json.dumps(dataclasses.asdict(sensitivity)))
+    cfg.artifacts.backtest_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg.artifacts.backtest_path.write_text(json.dumps(dataclasses.asdict(result)))
+
 
 @app.command("dashboard")
 def dashboard(config: Path = ConfigOption, seed: int | None = SeedOption) -> None:
-    """Launch the Streamlit demo dashboard. Implemented in Phase 6."""
-    _load(config, seed)
-    raise NotImplementedError("dashboard is implemented in Phase 6 (src/er_sim/dashboard/).")
+    """Launch the Streamlit demo dashboard against whatever artifacts are cached.
+
+    The dashboard script (src/er_sim/dashboard/app.py) reads its own config
+    via the ER_SIM_CONFIG env var rather than CLI args, since Streamlit
+    re-executes the script on every interaction and that's the one thing
+    this command and the script need to agree on across that boundary.
+    """
+    cfg = _load(config, seed)
+    env = os.environ.copy()
+    env["ER_SIM_CONFIG"] = str(config)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            str(_DASHBOARD_APP_PATH),
+            "--server.port",
+            str(cfg.dashboard.port),
+        ],
+        env=env,
+        check=True,
+    )
 
 
 if __name__ == "__main__":

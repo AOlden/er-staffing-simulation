@@ -7,8 +7,10 @@ into `sim.arrivals.RateProfile`, letting a forecast trained on calendar data
 drive the simulator's arrival process.
 """
 
+from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
@@ -91,3 +93,17 @@ class ArrivalForecaster:
             hourly_multipliers=hourly_multipliers,
             weekday_multipliers=weekday_multipliers,
         )
+
+
+def save_forecaster(forecaster: ArrivalForecaster, path: Path) -> None:
+    """Save a fitted `forecaster` to `path`, loadable with `load_forecaster`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(forecaster, path)
+
+
+def load_forecaster(path: Path) -> ArrivalForecaster:
+    """Load a forecaster saved by `save_forecaster`."""
+    loaded = joblib.load(path)
+    if not isinstance(loaded, ArrivalForecaster):
+        raise TypeError(f"{path} does not contain an ArrivalForecaster")
+    return loaded
