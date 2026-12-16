@@ -16,6 +16,7 @@ dependencies = [
     "scipy>=1.18.1",
     "simpy>=4.1.2",
     "streamlit>=1.68.0",
+    "torch",  # listed directly (not just via sbi) so [tool.uv.sources] below applies -- see its comment
     "typer>=0.29.3",
 ]
 
@@ -41,6 +42,12 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# `tool.uv.sources` overrides only apply to packages uv resolves as direct
+# project dependencies, not ones that are only transitive (sbi's own torch
+# requirement) -- hence `torch` is listed in `dependencies` above too, even
+# though sbi already requires it. Without that, this override is silently a
+# no-op and torch resolves from plain PyPI, which on Linux pulls in the full
+# CUDA runtime (confirmed while building Phase 8's Dockerfile: a 20GB image).
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
 
