@@ -106,8 +106,16 @@ def render_forecast_rate_profile(rate_profile: RateProfile) -> None:
     """Hourly/weekday multiplier shape from a fitted `ArrivalForecaster`."""
     st.subheader("Forecasted arrival-rate shape")
     st.caption(f"base rate: {rate_profile.base_rate_per_hour:.2f} patients/hour")
-    st.line_chart({"hourly multiplier": list(rate_profile.hourly_multipliers)})
-    st.bar_chart({"weekday multiplier": list(rate_profile.weekday_multipliers)})
+    st.line_chart(
+        {"hourly multiplier": list(rate_profile.hourly_multipliers)},
+        x_label="hour of day",
+        y_label="multiplier",
+    )
+    st.bar_chart(
+        {"weekday multiplier": list(rate_profile.weekday_multipliers)},
+        x_label="day of week",
+        y_label="multiplier",
+    )
 
 
 def render_optimize_summary(artifacts: OptimizeArtifacts) -> None:
